@@ -53,8 +53,7 @@ print(f"Best fitness: {result['best_fitness']}")
 Requires the genetic-algorithm module and standard scientific packages:
 
 ```bash
-pip install numpy matplotlib tqdm
-# Ensure genetic-algorithm module is available in the same project
+pip install git+https://github.com/THE-RAF/neuroevolution.git
 ```
 
 ## API Reference
