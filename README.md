@@ -4,8 +4,9 @@ A clean, professional neuroevolution implementation that uses genetic algorithms
 
 ## Features
 
-- **Simple API**: Single `train_network()` function with sensible defaults
+- **Simple API**: Single `train_network()` and `train_rnn_network()` functions with sensible defaults
 - **Flexible Architecture**: Configure network shapes, activation functions, and evolution parameters
+- **Multiple Network Types**: Feedforward and Recurrent Neural Networks (RNNs)
 - **Multiple Activation Functions**: ReLU, Tanh, Sigmoid, Bounded ReLU, and Linear activations
 - **Separate Output Activation**: Different activation functions for hidden and output layers
 - **Built-in Visualization**: Automatic fitness tracking and plotting via genetic-algorithm
@@ -48,6 +49,40 @@ best_network = result['best_network']
 print(f"Best fitness: {result['best_fitness']}")
 ```
 
+### RNN Example
+
+```python
+from neuroevolution import train_rnn_network
+import numpy as np
+
+# Sine wave sequence data
+length = 30
+t = np.linspace(0, length * 0.1 * 2 * np.pi, length + 1)
+wave = np.sin(t)
+input_seq = wave[:-1].reshape(-1, 1)
+target_seq = wave[1:].reshape(-1, 1)
+
+def fitness_function(rnn_network):
+    # Evaluate RNN performance and return fitness score
+    predictions = rnn_network.forward_sequence(input_seq)
+    mse = np.mean((predictions - target_seq) ** 2)
+    return 1.0 / (1.0 + mse * 100)
+
+# Train RNN
+result = train_rnn_network(
+    fitness_function=fitness_function,
+    network_shape=[1, 12, 1],  # input, hidden, output
+    activation_function='tanh',
+    output_activation_function='linear',
+    population_size=100,
+    generations=200,
+    plot_training_history=True
+)
+
+best_rnn = result['best_network']
+print(f"Best fitness: {result['best_fitness']}")
+```
+
 ## Installation
 
 Requires the genetic-algorithm module and standard scientific packages:
@@ -60,7 +95,7 @@ pip install git+https://github.com/THE-RAF/neuroevolution.git
 
 ### train_network()
 
-Main neural network training function with the following parameters:
+Main feedforward neural network training function with the following parameters:
 
 - `fitness_function`: Function to optimize (takes FeedForwardNetwork, returns float)
 - `network_shape`: List of layer sizes [input, hidden1, hidden2, ..., output]
@@ -78,6 +113,16 @@ Main neural network training function with the following parameters:
 - `plot_training_history`: Whether to automatically show fitness evolution plot (default: False)
 - `output_activation_function`: Optional activation function for output layer (default: None, uses activation_function)
 
+### train_rnn_network()
+
+Main RNN training function with the following parameters:
+
+- `fitness_function`: Function to optimize (takes RNNNetwork, returns float)
+- `network_shape`: RNN shape [input_size, hidden_size, output_size]
+- `activation_function`: Activation function name or callable for hidden layer
+- `output_activation_function`: Optional activation function for output layer (default: None, uses activation_function)
+- Other parameters same as `train_network()`
+
 ### Available Activation Functions
 
 String names that can be used for `activation_function` and `output_activation_function`:
@@ -91,7 +136,7 @@ String names that can be used for `activation_function` and `output_activation_f
 ### Return Value
 
 Returns a dictionary with:
-- `'best_network'`: Best FeedForwardNetwork found
+- `'best_network'`: Best network found (FeedForwardNetwork or RNNNetwork)
 - `'best_fitness'`: Best fitness value achieved
 - `'best_fitnesses'`: List of best fitness per generation
 - `'mean_fitnesses'`: List of mean fitness per generation  
@@ -120,6 +165,9 @@ The `examples/` directory contains focused examples showing different features:
 - `xor_classification_example.py`: Classic XOR problem with decision surface visualization
 - `full_parameters_example.py`: Comprehensive parameter usage demonstration
 - `save_load_example.py`: Network persistence functionality
+- `simple_rnn_example.py`: Basic RNN sequence prediction
+- `rnn_rl_usage_example.py`: RNN with RL-style single-step processing
+- `rnn_save_load_example.py`: RNN persistence functionality
 
 Run any example with:
 ```bash
@@ -134,7 +182,7 @@ This neuroevolution implementation:
 - **Genetic Evolution**: Uses genetic-algorithm module to optimize parameter vectors
 - **Network Decoding**: Reconstructs neural networks from evolved parameter vectors
 - **Fitness Evaluation**: User-defined fitness function evaluates complete networks
-- **Architecture Support**: Arbitrary feedforward network shapes with configurable activations
+- **Architecture Support**: Arbitrary feedforward and single-layer RNN shapes with configurable activations
 
 ## Network Architecture
 
@@ -151,6 +199,24 @@ network = FeedForwardNetwork(
 output = network.feedforward(input_data)
 ```
 
+### RNNNetwork Structure
+
+```python
+rnn = RNNNetwork(
+    shape=[input_size, hidden_size, output_size],
+    activation_function=tanh,  # Applied to hidden layer
+    output_activation_function=linear  # Applied to output layer
+)
+
+# Sequence processing
+outputs = rnn.forward_sequence(sequence)
+
+# RL-style single-step processing
+rnn.reset_hidden_state()
+for step in episode:
+    action = rnn.forward_single(observation)
+```
+
 ### Parameter Layout
 
 For network shape `[3, 5, 2]`:
@@ -163,19 +229,19 @@ For network shape `[3, 5, 2]`:
 Here's a high-level overview of the neuroevolution process:
 
 ```
-FUNCTION train_network(fitness_function, network_shape, activation_function, ...):
+FUNCTION train_network/train_rnn_network(fitness_function, network_shape, activation_function, ...):
     1. VALIDATE all input parameters (shapes, activations, bounds, etc.)
     
     2. CREATE parameter encoder:
-       - FeedForwardParameterEncoder for network_shape
+       - FeedForwardParameterEncoder OR RNNParameterEncoder for network_shape
        - Calculate total_parameters needed
     
     3. CREATE neuroevolution instance:
-       - NeuroEvolution with network_shape, activations, fitness_function
+       - NeuroEvolution OR NeuroEvolutionRNN with network_shape, activations, fitness_function
        - Internal parameter_fitness_function bridges GA ↔ networks
     
     4. DEFINE parameter_fitness_function:
-       a) DECODE parameter_vector → FeedForwardNetwork
+       a) DECODE parameter_vector → FeedForwardNetwork OR RNNNetwork
        b) EVALUATE network using user fitness_function
        c) RETURN fitness score
     
@@ -189,33 +255,46 @@ FUNCTION train_network(fitness_function, network_shape, activation_function, ...
        - Add network-specific metadata to results
     
     7. RETURN results dictionary:
-       - best_network: FeedForwardNetwork instance
+       - best_network: FeedForwardNetwork OR RNNNetwork instance
        - fitness histories and evolution statistics
        - network architecture information
 
 PARAMETER ENCODING/DECODING:
-    ENCODE: weights_list + biases_list → flat_parameter_vector
-        flat_weights = concatenate([w.flatten() for w in weights])
-        flat_biases = concatenate([b.flatten() for b in biases])
-        parameter_vector = concatenate([flat_weights, flat_biases])
+    FEEDFORWARD:
+        ENCODE: weights_list + biases_list → flat_parameter_vector
+        DECODE: flat_parameter_vector → weights_list + biases_list
     
-    DECODE: flat_parameter_vector → weights_list + biases_list
-        weight_portion = parameter_vector[:n_weights]
-        bias_portion = parameter_vector[n_weights:]
-        weights = reshape_to_matrices(weight_portion, network_shape)
-        biases = reshape_to_vectors(bias_portion, network_shape)
+    RNN:
+        ENCODE: wxh + whh + why + bh + by → flat_parameter_vector
+        DECODE: flat_parameter_vector → (wxh, whh, why, bh, by)
 
 NETWORK FORWARD PASS:
-    INPUT: input_data
-    output = input_data
+    FEEDFORWARD:
+        INPUT: input_data
+        output = input_data
+        
+        FOR each hidden layer:
+            output = activation_function(output @ weights[i] + biases[i])
+        
+        # Output layer with separate activation
+        output = output_activation_function(output @ weights[-1] + biases[-1])
+        
+        RETURN output
     
-    FOR each hidden layer:
-        output = activation_function(output @ weights[i] + biases[i])
-    
-    # Output layer with separate activation
-    output = output_activation_function(output @ weights[-1] + biases[-1])
-    
-    RETURN output
+    RNN:
+        INPUT: input_step (single timestep) OR sequence (multiple timesteps)
+        
+        SINGLE STEP (forward_single):
+            hidden_input = input_step @ wxh + hidden_state @ whh + bh
+            hidden_state = activation_function(hidden_input)
+            output = output_activation_function(hidden_state @ why + by)
+            RETURN output
+        
+        SEQUENCE (forward_sequence):
+            reset_hidden_state()
+            FOR each timestep in sequence:
+                output_t = forward_single(timestep)
+            RETURN all_outputs
 
 FITNESS EVALUATION BRIDGE:
     FUNCTION parameter_fitness_function(parameter_vector):
