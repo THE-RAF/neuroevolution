@@ -35,7 +35,7 @@ Advanced usage (save/load networks):
 """
 
 from typing import List, Callable, Dict, Any, Union
-from .src.neuroevolution import NeuroEvolution
+from .src.neuroevolution import NeuroEvolution, NeuroEvolutionRNN
 from .src.neural_networks.activation_functions import get_activation_function
 from .src.save_load_networks import save_network, load_network
 
@@ -129,8 +129,98 @@ def train_network(
     
     return result
 
+def train_rnn_network(
+    fitness_function: Callable,
+    network_shape: List[int],
+    activation_function: Union[str, Callable] = 'tanh',
+    output_activation_function: Union[str, Callable, None] = None,
+    population_size: int = 100,
+    generations: int = 200,
+    parameter_bounds: List[float] = [-2, 2],
+    crossover_rate: float = 0.8,
+    mutation_rate: float = 0.1,
+    selection_method: str = 'tournament',
+    tournament_k: int = 3,
+    elitism_number: int = 1,
+    hard_to_soft_mutation_ratio: float = 0.5,
+    soft_mutation_range = (0.9, 1.1),
+    plot_training_history: bool = False
+) -> Dict[str, Any]:
+    """
+    Train an RNN network using genetic algorithms.
+    
+    This function provides a simple interface for RNN neuroevolution, similar to
+    the train_network() function but for recurrent neural networks.
+    
+    Args:
+        fitness_function: Function that takes an RNNNetwork and returns fitness (float)
+        network_shape: RNN shape [input_size, hidden_size, output_size]
+        activation_function: Activation function name ('relu', 'tanh', 'sigmoid', 'bounded_relu', 'linear') 
+                            or custom function for hidden layer
+        output_activation_function: Optional activation function for output layer (if None, uses activation_function)
+        population_size: Number of networks in the population
+        generations: Number of generations to evolve
+        parameter_bounds: [min, max] bounds for all network parameters
+        crossover_rate: Probability of crossover (0.0 to 1.0)
+        mutation_rate: Probability of mutation (0.0 to 1.0)
+        selection_method: 'tournament' or 'roulette'
+        tournament_k: Tournament size for tournament selection
+        elitism_number: Number of best networks to preserve each generation
+        hard_to_soft_mutation_ratio: Ratio of hard vs soft mutations (0.0 to 1.0)
+        soft_mutation_range: (min, max) multiplier range for soft mutations
+        plot_training_history: Whether to automatically plot fitness evolution
+    
+    Returns:
+        Dict containing:
+            - 'best_network': Best RNNNetwork found
+            - 'best_fitness': Best fitness achieved
+            - 'best_fitnesses': List of best fitness per generation
+            - 'mean_fitnesses': List of mean fitness per generation  
+            - 'min_fitnesses': List of minimum fitness per generation
+            - 'generations': Number of generations completed
+            - 'network_shape': RNN architecture [input, hidden, output]
+            - 'total_parameters': Number of parameters optimized
+    """
+    # Convert string activation to function if needed
+    if isinstance(activation_function, str):
+        activation_function = get_activation_function(activation_function)
+    
+    # Convert string output activation to function if needed
+    if isinstance(output_activation_function, str):
+        output_activation_function = get_activation_function(output_activation_function)
+    
+    # Create RNN neuroevolution instance (internal only)
+    rnn_ne = NeuroEvolutionRNN(
+        network_shape=network_shape,
+        activation_function=activation_function,
+        fitness_function=fitness_function,
+        parameter_bounds=parameter_bounds,
+        output_activation_function=output_activation_function
+    )
+    
+    # Run optimization
+    result = rnn_ne.optimize_rnn(
+        population_size=population_size,
+        generations=generations,
+        crossover_rate=crossover_rate,
+        mutation_rate=mutation_rate,
+        selection_method=selection_method,
+        tournament_k=tournament_k,
+        elitism_number=elitism_number,
+        hard_to_soft_mutation_ratio=hard_to_soft_mutation_ratio,
+        soft_mutation_range=soft_mutation_range
+    )
+    
+    # Plot training history if requested
+    if plot_training_history:
+        from genetic_algorithm import plot_fitness_history
+        plot_fitness_history(result, title="RNN Neuroevolution Training History")
+    
+    return result
+
 __all__ = [
     'train_network',
+    'train_rnn_network',
     'save_network', 
     'load_network'
 ]
