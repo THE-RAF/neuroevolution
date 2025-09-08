@@ -135,3 +135,6 @@ Thumbs.db
 *.h5
 *.model
 *.weights
+
+# AI-assisted development files
+.claude/
